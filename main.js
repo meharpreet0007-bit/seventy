@@ -155,6 +155,7 @@ async function boot() {
   const code = takeInvite();
   if (code) { clearInvite(); try { await join(code); } catch (e) { toast(e.message || `That invite didn't work.`); } }
   render();
+  maybeShowRecap();
 }
 
 /* Camera */
@@ -303,6 +304,7 @@ const ACTIONS = {
   histCmp(a) { S.hc = a === 'none' ? null : a; render(); },
   histRange(a) { S.hn = +a; render(); },
   histMetric(a) { S.hm = a; render(); },
+  recap(a) { const [l, s] = a.split('|'); openRecap(seasonInfo(l, +s), 0); },
   reelMore() { S.reelDays = (S.reelDays || 7) + 7; render(); },
   histMore() { S.hw = (S.hw || 4) + 4; render(); },
   async copy(a) {
