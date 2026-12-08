@@ -85,9 +85,10 @@ function showWinner(info) {
     <h1 id='winhead'>${head}</h1>
     <p class='winpts'>${c[0].total} points in 4 weeks${c.length > 1 ? ', each' : ''}</p>
     <p class='quip'>${quip}</p>
-    <div class='winbtns'><button class='btn full' id='recapgo'>Watch the season recap</button><button class='link center' id='cancel'>Later</button></div>
+    <div class='winbtns'><button class='btn full' id='recapgo'>Watch the season recap</button><button class='btn full ghostw' id='storygo'>Play the snap story</button><button class='link center' id='cancel'>Later</button></div>
   </div></div>`;
   document.getElementById('recapgo').onclick = () => openRecap(info, 0);
+  document.getElementById('storygo').onclick = () => openStory(info, 0, 0);
   document.getElementById('cancel').onclick = closeLayer;
 }
 
@@ -132,6 +133,14 @@ function recapSlides(info) {
     <div class='bars2'>${byG.map(p => `<div class='bar2'><span class='who'>${rName(p.u)}</span><span class='trk'><i style='width:${Math.max(3, p.gym / maxG * 100)}%'></i></span><b>${p.gym}<small> of ${p.workdays}</small></b></div>`).join('')}</div>
     <p class='quip'>${byG[0].gym ? `${rName(byG[0].u)} posted the most gym snaps. The camera roll is mostly squat racks now.` : 'Nobody posted a single gym snap. The gym has filed a missing persons report.'}</p>` });
 
+  const allSnaps = P.reduce((a, p) => a + p.snaps.length, 0);
+  if (allSnaps) {
+    const fan = P.map(p => p.snaps[p.snaps.length - 1]).filter(Boolean).slice(0, 4);
+    slides.push({ theme: 'story', html: `<p class='eyebrow'>The snap story</p><h2 class='title'>Every gym snap, in order</h2>
+      <div class='fan big'>${fan.map(sn => snapImg(sn)).join('')}</div>
+      <p class='lede'>${allSnaps} snaps over 28 days, told week by week. Hold to pause, tap to skip.</p>
+      <button class='btn full play' id='storyplay'>Play the snap story</button>` });
+  }
   const pool = [], per = P.map(p => p.snaps.slice().reverse().slice(0, 3));
   for (let k = 0; k < 3; k++) per.forEach((list, i) => { if (list[k] && pool.length < 12) pool.push({ u: P[i].u, ...list[k] }); });
   slides.push({ theme: 'wall', html: `<p class='eyebrow'>The evidence</p><h2 class='title'>Exhibits A to ${String.fromCharCode(64 + Math.max(1, pool.length))}</h2>
@@ -160,7 +169,7 @@ function recapSlides(info) {
 
   slides.push({ theme: 'end', html: `${confetti(30)}<p class='eyebrow'>That's a wrap</p><h1 class='mega'>Season ${info.s + 2} starts now</h1>
     <p class='lede'>Scores reset. Grudges do not. ${c.map(p => rName(p.u)).join(' & ')} ${c.length > 1 || c[0].u === S.uid ? 'have' : 'has'} a target on ${c.length > 1 ? 'their backs' : c[0].u === S.uid ? 'your back' : 'their back'}.</p>
-    <div class='winbtns'><button class='btn full' id='recapreplay'>Watch again</button><button class='link center' id='recapdone'>Back to the league</button></div>` });
+    <div class='winbtns'>${allSnaps ? `<button class='btn full play' id='storyplay2'>Play the snap story</button>` : ''}<button class='btn full' id='recapreplay'>Watch the recap again</button><button class='link center' id='recapdone'>Back to the league</button></div>` });
   return slides;
 }
 
@@ -169,6 +178,85 @@ function weekLine(info, P) {
   const solo = ws.every(x => x.length === 1) && ws.every(x => x[0] === ws[0][0]);
   if (solo) return `${rName(ws[0][0])} swept all four weeks. Rude, honestly.`;
   return info.weeks.map((w, k) => `Week ${w.n}: ${ws[k].length ? ws[k].map(rName).join(' & ') : 'nobody'}`).join('. ') + '.';
+}
+
+/* Snap story: every gym snap of the season, in order, played like a story with a chapter card for each week */
+const CHAPTERS = ['The honeymoon phase', 'Sore legs, strong opinions', 'The grind', 'The final push'];
+const SNAPLINES = ['Pre-workout has entered the chat.', 'Mirror check: passed.', 'Form questionable, spirit unbreakable.', 'Another day, another rep.', 'Clocked in. No excuses.', 'Leg day, allegedly.', 'The pump is real.', 'Sweat is just fat crying.', 'Showed up. That is the whole trick.', 'Protein shake pending.', 'Gym lighting doing the heavy lifting.', 'One more set. Then another.'];
+let storyT = null;
+function storyFrames(info) {
+  const P = info.people, frames = [];
+  info.weeks.forEach((w, k) => {
+    const snaps = [];
+    for (let di = 0; di < 7; di++) {
+      const x = addDays(w.start, di);
+      P.forEach(p => { const d = day(p.u, x); if (d && d.snap_path && !isSunday(x) && x >= joinDate(info.lid, p.u)) snaps.push({ type: 'snap', u: p.u, x, path: d.snap_path, at: d.snap_at, verified: d.snap_verified, dayN: k * 7 + di + 1, week: k + 1 }); });
+    }
+    const won = w.top ? P.filter(p => w.pts[p.u] === w.top).map(p => rName(p.u)).join(' & ') : '';
+    frames.push({ type: 'chapter', week: k + 1, title: CHAPTERS[k], sub: won ? `Won by ${won} with ${w.top} points` : 'Nobody scored. Bold strategy.', thumbs: snaps.slice(-3), count: snaps.length });
+    snaps.forEach(f => frames.push(f));
+  });
+  frames.push({ type: 'end' });
+  return frames;
+}
+function storyStats(fr) { return fr.filter(f => f.type === 'snap').length; }
+function openStory(info, i, back) {
+  clearTimeout(storyT);
+  const fr = info.frames || (info.frames = storyFrames(info)), total = storyStats(fr), last = fr.length - 1;
+  i = Math.max(0, Math.min(last, i));
+  const f = fr[i], step = n => openStory(info, i + n, back), fast = total > 50;
+  const wk = f.type === 'end' ? 5 : f.week, inWeek = fr.filter(x => x.type !== 'end' && x.week === wk), pos = inWeek.indexOf(f);
+  const from = pos < 0 ? 0 : pos / inWeek.length * 100, to = pos < 0 ? 100 : (pos + 1) / inWeek.length * 100;
+  const dur = f.type === 'chapter' ? 2600 : fast ? 1500 : 2200;
+  const bars = [1, 2, 3, 4].map(n => n < wk ? `<span><i style='width:100%'></i></span>` : n > wk ? `<span><i></i></span>` : `<span class='on'><i style='--from:${from}%;--to:${to}%;--dur:${dur}ms'></i></span>`).join('');
+  let body;
+  if (f.type === 'chapter') {
+    body = `<div class='chap c${f.week}'><p class='eyebrow'>Week ${f.week} of 4</p><h1 class='mega'>${f.title}</h1><p class='lede'>${f.sub}</p>
+      ${f.thumbs.length ? `<div class='fan'>${f.thumbs.map(t => `<img data-snap='${esc(t.path)}' alt=''>`).join('')}</div>` : `<p class='also'>No snaps this week. The gym missed you.</p>`}
+      <p class='also'>${f.count} snap${f.count === 1 ? '' : 's'} coming up</p></div>`;
+  } else if (f.type === 'snap') {
+    body = `<img class='sbg' data-snap='${esc(f.path)}' alt=''><img class='sfg' data-snap='${esc(f.path)}' alt='${rName(f.u)}, ${short(f.x)}'>
+      <div class='scap'><p class='sline'>${pickLine(SNAPLINES, f.dayN * 7 + f.u.length + i)}</p><p class='also'>Week ${f.week}, day ${f.dayN} of 28</p></div>`;
+  } else {
+    body = `<div class='chap cend'>${confetti(30)}<p class='eyebrow'>The end</p><h1 class='mega'>${total} snaps. 28 days.</h1><p class='lede'>${info.people.length} people who kept showing up. Mostly.</p>
+      <div class='winbtns'><button class='btn full' id='storyagain'>Watch again</button><button class='link center' id='storyback'>Back to the recap</button></div></div>`;
+  }
+  const who = f.type === 'snap' ? `<div class='shead'><span class='ravatar sm'>${esc(initials((S.profiles[f.u] || {}).name))}</span><b>${rName(f.u)}</b><span>${short(f.x)}${f.at ? ', ' + clock(f.at) : ''}${f.verified ? ', live' : ''}</span></div>` : '';
+  layer.classList.add('open');
+  layer.innerHTML = `<div class='story${f.type === 'snap' ? ' loading' : ''}'>
+    <div class='sbars'>${bars}</div>${who}
+    <button class='dclose' id='cancel' aria-label='Back to the recap'>&#215;</button>
+    <div class='sframe' aria-live='polite'>${body}</div>
+    ${f.type === 'end' ? '' : `<button class='szone l' id='prev' aria-label='Previous'></button><button class='szone r' id='next' aria-label='Next'></button>`}
+  </div>`;
+  const st = layer.querySelector('.story'), toRecap = () => { clearTimeout(storyT); openRecap(info, back); };
+  document.getElementById('cancel').onclick = toRecap;
+  if (f.type === 'end') {
+    document.getElementById('storyagain').onclick = () => openStory(info, 0, back);
+    document.getElementById('storyback').onclick = toRecap;
+  } else {
+    let t0 = 0, held = false;
+    const hold = () => { t0 = Date.now(); st.classList.add('paused'); }, release = () => { held = t0 && Date.now() - t0 > 250; t0 = 0; st.classList.remove('paused'); };
+    ['prev', 'next'].forEach((id, k) => {
+      const b = document.getElementById(id);
+      b.onpointerdown = hold; b.onpointerup = release; b.onpointerleave = () => { if (t0) release(); };
+      b.onclick = () => { if (held) { held = false; return; } step(k ? 1 : -1); };
+    });
+    let sx = null;
+    st.ontouchstart = e => { sx = e.touches[0].clientX; };
+    st.ontouchend = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) { e.preventDefault(); step(dx < 0 ? 1 : -1); } };
+    const bar = layer.querySelector('.sbars .on i');
+    if (bar) bar.addEventListener('animationend', () => step(1));
+  }
+  const imgs = layer.querySelectorAll('img[data-snap]');
+  imgs.forEach(async img => {
+    try {
+      img.src = await urlFor(img.dataset.snap);
+      if (img.classList.contains('sfg')) { if (img.complete) st.classList.remove('loading'); else img.onload = () => st.classList.remove('loading'); img.onerror = () => step(1); }
+    } catch (e) { if (img.classList.contains('sfg')) step(1); else img.remove(); }
+  });
+  const nx = fr.slice(i + 1, i + 3).filter(x => x.type === 'snap');
+  nx.forEach(async x => { try { new Image().src = await urlFor(x.path); } catch (e) { } });
 }
 
 function openRecap(info, i) {
@@ -185,6 +273,7 @@ function openRecap(info, i) {
   document.getElementById('cancel').onclick = closeLayer;
   document.getElementById('prev').onclick = () => go(-1);
   document.getElementById('next').onclick = () => go(1);
+  ['storyplay', 'storyplay2'].forEach(id => { const b = document.getElementById(id); if (b) b.onclick = () => openStory(info, 0, i); });
   const replay = document.getElementById('recapreplay'), done = document.getElementById('recapdone');
   if (replay) replay.onclick = () => openRecap(info, 0);
   if (done) done.onclick = () => { closeLayer(); S.view = 'leagues'; S.player = null; S.league = info.lid; render(); toTop(); };

@@ -485,3 +485,56 @@ nav .tab{position:relative;isolation:isolate}
 .recapbtns{display:flex;flex-direction:column;gap:8px}
 @media (prefers-reduced-motion:reduce){.confetti{display:none}.slide,.wincard,.award,.step,.bar2 .trk i,.trophy{animation:none!important}}
 .champ .mega{font-size:clamp(32px,9vw,58px);overflow-wrap:break-word}
+
+/* Snap story */
+.deck.t-story{background:radial-gradient(90% 70% at 100% 0%,rgba(255,159,67,.45),transparent 60%),linear-gradient(165deg,#1E0F2E,#3A1450 60%,#6A1F5E);--acc:#FF9F43}
+.fan{display:flex;justify-content:center;padding:10px 0 4px}
+.fan img{width:30%;max-width:120px;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:3px solid #fff;box-shadow:0 14px 30px -10px rgba(0,0,0,.7);margin:0 -4%}
+.fan img:nth-child(1){transform:rotate(-8deg) translateY(6px)}
+.fan img:nth-child(2){transform:rotate(-2deg);z-index:1}
+.fan img:nth-child(3){transform:rotate(5deg) translateY(4px);z-index:2}
+.fan img:nth-child(4){transform:rotate(10deg) translateY(10px)}
+.fan.big img{width:26%;max-width:140px}
+.btn.play{background:#fff;color:#14101E;box-shadow:0 12px 28px -12px rgba(255,255,255,.7)}
+.btn.play::before{content:'';width:0;height:0;border-left:12px solid currentColor;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-right:10px}
+.winbtns .btn.ghostw{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+.story{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.sbars{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;gap:4px}
+.sbars span{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.sbars i{display:block;height:100%;width:0;background:#fff}
+.sbars .on i{width:var(--from);animation:sfill var(--dur) linear forwards}
+.story.paused .sbars .on i,.story.loading .sbars .on i{animation-play-state:paused}
+@keyframes sfill{from{width:var(--from)}to{width:var(--to)}}
+.shead{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 24px);left:12px;right:64px;display:flex;align-items:center;gap:8px;font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.shead b{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shead span:last-child{opacity:.8;white-space:nowrap}
+.ravatar.sm{width:32px;height:32px;font-size:12px}
+.story .dclose{z-index:7}
+.sframe{position:absolute;inset:0}
+.sbg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.45);transform:scale(1.1)}
+.sfg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:kb 6s ease-out forwards}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.07)}}
+.story.paused .sfg{animation-play-state:paused}
+.scap{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:60px 20px calc(env(safe-area-inset-bottom) + 26px);background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:4px}
+.sline{font-family:var(--display);font-size:clamp(22px,6vw,34px);font-weight:800;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;animation:slidein .5s ease both}
+.scap .also{opacity:.8}
+.chap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:70px 24px 40px;max-width:640px;margin:0 auto;animation:slidein .5s ease both}
+.chap > *:not(.confetti){position:relative;z-index:2}
+.chap .eyebrow{color:#FFD54A}
+.story:has(.chap.c1){background:linear-gradient(165deg,#0F1A3A,#2A3FB0)}
+.story:has(.chap.c2){background:linear-gradient(165deg,#2A0F22,#8A2660)}
+.story:has(.chap.c3){background:linear-gradient(165deg,#10202A,#17566A)}
+.story:has(.chap.c4){background:linear-gradient(165deg,#2B1D00,#8A6200)}
+.story:has(.chap.cend){background:linear-gradient(165deg,#141A4A,#6A1F5E)}
+.szone{position:absolute;z-index:4;top:70px;bottom:0;background:transparent}
+.szone.l{left:0;width:30%}
+.szone.r{right:0;width:70%}
+.szone:focus-visible{outline:none}
+@media (min-width:720px){.chap{padding:80px 40px 50px}}
+@media (prefers-reduced-motion:reduce){.sfg,.sline,.chap{animation:none!important}}
+/* Story and recap images must win over the photo viewer's full-bleed rule */
+#layer .sfg{width:100%;height:100%;object-fit:contain}
+#layer .sbg{inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover}
+#layer .fan img{width:30%;height:auto;object-fit:cover}
+#layer .fan.big img{width:26%}
+#layer .wall img,#layer .champimg img{width:100%;height:100%;object-fit:cover}
