@@ -538,3 +538,9 @@ nav .tab{position:relative;isolation:isolate}
 #layer .fan img{width:30%;height:auto;object-fit:cover}
 #layer .fan.big img{width:26%}
 #layer .wall img,#layer .champimg img{width:100%;height:100%;object-fit:cover}
+/* Winner card as the story's opening frame */
+.story:has(.chap.cwin){background:radial-gradient(120% 80% at 50% 0%,rgba(255,213,74,.35),transparent 60%),linear-gradient(165deg,#141A4A,#232C7A 60%,#3240C4)}
+.chap.cwin{align-items:center;text-align:center}
+.chap.cwin .trophy{width:110px;height:110px;margin-bottom:4px}
+.chap.cwin .mega{font-size:clamp(34px,9.5vw,60px)}
+.chap.cwin .quip{font-size:17px}

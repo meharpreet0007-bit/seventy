@@ -1,8 +1,7 @@
 /* Season recap: a winner pop-up when a 4-week league season ends, and a swipeable, slightly cheeky slide show for the league */
 
-const recapSeenKey = (lid, s) => 'seventy-recap-' + lid + '-' + s;
-function recapSeen(lid, s) { try { return localStorage.getItem(recapSeenKey(lid, s)) === '1'; } catch (e) { return false; } }
-function markRecapSeen(lid, s) { try { localStorage.setItem(recapSeenKey(lid, s), '1'); } catch (e) { } }
+const CELEBRATION_DAYS = 7;
+let recapPlayedThisLoad = false;
 const rName = u => u === S.uid ? 'You' : esc((S.profiles[u] || {}).name || 'Player');
 const pickLine = (arr, seed) => arr[Math.abs(seed) % arr.length];
 const fitName = n => { const len = Math.max(9, Math.max(...String(n).split(' ').map(w => w.length))); return `font-size:min(${Math.max(30, Math.min(58, Math.floor(620 / len)))}px, ${(130 / len).toFixed(1)}vw)`; };
@@ -49,19 +48,22 @@ function seasonInfo(lid, s) {
   return { lid, s, start, end, people, weeks, champs: people.filter(p => top > 0 && p.total === top) };
 }
 
-/* Pop the winner message once per finished season, for every member of the league */
+/* Right after the app opens, for a week after a season ends: play the winner story for that league */
 function maybeShowRecap() {
-  if (!S.uid || layer.classList.contains('open')) return;
-  for (const l of S.leagues) {
-    if (!leagueMembers(l.id).includes(S.uid)) continue;
+  if (!S.uid || recapPlayedThisLoad || layer.classList.contains('open')) return;
+  const mine = S.leagues.filter(l => leagueMembers(l.id).includes(S.uid)).sort((a, b) => leagueMembers(b.id).length - leagueMembers(a.id).length);
+  for (const l of mine) {
     const s = lastFinishedSeason(l.id);
-    if (s == null || recapSeen(l.id, s)) continue;
+    if (s == null) continue;
+    const ended = leagueWeekStart(l.id, 4 * (s + 1));
+    if (diffDays(today(), ended) >= CELEBRATION_DAYS) continue;
     const info = seasonInfo(l.id, s);
-    markRecapSeen(l.id, s);
-    if (info.champs.length) { showWinner(info); return; }
+    if (!info.champs.length) continue;
+    recapPlayedThisLoad = true;
+    openStory(info, 0, null);
+    return;
   }
 }
-
 const TROPHY = `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M18 8h28v10c0 9-6 16-14 16S18 27 18 18z' fill='#FFD54A'/><path d='M18 12H9c0 9 4 14 10 15M46 12h9c0 9-4 14-10 15' fill='none' stroke='#FFD54A' stroke-width='4' stroke-linecap='round'/><path d='M28 34h8v9h-8z' fill='#F2B705'/><path d='M20 52c0-5 5-9 12-9s12 4 12 9z' fill='#F2B705'/><path d='M16 52h32v6H16z' fill='#C98A00'/><path d='M25 14l2 5 5 .5-4 3 1.3 5-4.3-2.7-4.3 2.7 1.3-5-4-3 5-.5z' fill='#FFF3C2'/></svg>`;
 const CROWN = `<svg viewBox='0 0 48 32' aria-hidden='true'><path d='M4 26 2 6l12 9 10-13 10 13 12-9-2 20z' fill='#FFD54A' stroke='#C98A00' stroke-width='2' stroke-linejoin='round'/><circle cx='24' cy='18' r='3' fill='#E2557F'/></svg>`;
 function confetti(n) {
@@ -71,27 +73,15 @@ function confetti(n) {
   return `<div class='confetti' aria-hidden='true'>${h}</div>`;
 }
 
-function showWinner(info) {
-  const l = S.leagues.find(x => x.id === info.lid) || {}, c = info.champs, me = c.some(p => p.u === S.uid);
-  const names = c.map(p => rName(p.u)).join(' and '), seed = info.s + c[0].total;
-  const head = me ? (c.length > 1 ? 'You share the crown' : 'You won the league') : `${names} won`;
-  const quip = me
-    ? pickLine(['Frame this screen. Then hydrate.', 'You may now be smug for exactly one week.', 'The league has a new final boss.', 'Victory lap counts as cardio. Probably.'], seed)
-    : pickLine(['Respect the grind. Or demand a recount.', 'Revenge is a dish best served with protein.', 'Congratulate them. Through gritted teeth if needed.', 'Next season starts now. So does the plotting.'], seed);
-  layer.classList.add('open');
-  layer.innerHTML = `<div class='win'>${confetti(70)}<div class='wincard' role='dialog' aria-labelledby='winhead'>
-    <div class='trophy'>${TROPHY}</div>
-    <p class='eyebrow'>${esc(l.name || 'League')}, season ${info.s + 1}</p>
-    <h1 id='winhead'>${head}</h1>
-    <p class='winpts'>${c[0].total} points in 4 weeks${c.length > 1 ? ', each' : ''}</p>
-    <p class='quip'>${quip}</p>
-    <div class='winbtns'><button class='btn full' id='recapgo'>Watch the season recap</button><button class='btn full ghostw' id='storygo'>Play the snap story</button><button class='link center' id='cancel'>Later</button></div>
-  </div></div>`;
-  document.getElementById('recapgo').onclick = () => openRecap(info, 0);
-  document.getElementById('storygo').onclick = () => openStory(info, 0, 0);
-  document.getElementById('cancel').onclick = closeLayer;
+function winnerText(info) {
+  const c = info.champs, me = c.some(p => p.u === S.uid), seed = info.s + c[0].total;
+  return {
+    head: me ? (c.length > 1 ? 'You share the crown' : 'You won the league') : `${c.map(p => rName(p.u)).join(' and ')} won`,
+    quip: me
+      ? pickLine(['Frame this screen. Then hydrate.', 'You may now be smug for exactly one week.', 'The league has a new final boss.', 'Victory lap counts as cardio. Probably.'], seed)
+      : pickLine(['Respect the grind. Or demand a recount.', 'Revenge is a dish best served with protein.', 'Congratulate them. Through gritted teeth if needed.', 'Next season starts now. So does the plotting.'], seed)
+  };
 }
-
 /* Slides */
 function recapSlides(info) {
   const l = S.leagues.find(x => x.id === info.lid) || {}, P = info.people, c = info.champs, champ = c[0];
@@ -185,7 +175,7 @@ const CHAPTERS = ['The honeymoon phase', 'Sore legs, strong opinions', 'The grin
 const SNAPLINES = ['Pre-workout has entered the chat.', 'Mirror check: passed.', 'Form questionable, spirit unbreakable.', 'Another day, another rep.', 'Clocked in. No excuses.', 'Leg day, allegedly.', 'The pump is real.', 'Sweat is just fat crying.', 'Showed up. That is the whole trick.', 'Protein shake pending.', 'Gym lighting doing the heavy lifting.', 'One more set. Then another.'];
 let storyT = null;
 function storyFrames(info) {
-  const P = info.people, frames = [];
+  const P = info.people, frames = [{ type: 'winner', week: 1 }];
   info.weeks.forEach((w, k) => {
     const snaps = [];
     for (let di = 0; di < 7; di++) {
@@ -207,10 +197,13 @@ function openStory(info, i, back) {
   const f = fr[i], step = n => openStory(info, i + n, back), fast = total > 50;
   const wk = f.type === 'end' ? 5 : f.week, inWeek = fr.filter(x => x.type !== 'end' && x.week === wk), pos = inWeek.indexOf(f);
   const from = pos < 0 ? 0 : pos / inWeek.length * 100, to = pos < 0 ? 100 : (pos + 1) / inWeek.length * 100;
-  const dur = f.type === 'chapter' ? 2600 : fast ? 1500 : 2200;
+  const dur = f.type === 'winner' ? 4500 : f.type === 'chapter' ? 2600 : fast ? 1500 : 2200, auto = back == null;
   const bars = [1, 2, 3, 4].map(n => n < wk ? `<span><i style='width:100%'></i></span>` : n > wk ? `<span><i></i></span>` : `<span class='on'><i style='--from:${from}%;--to:${to}%;--dur:${dur}ms'></i></span>`).join('');
   let body;
-  if (f.type === 'chapter') {
+  if (f.type === 'winner') {
+    const l = S.leagues.find(x => x.id === info.lid) || {}, t = winnerText(info), c = info.champs;
+    body = `<div class='chap cwin'>${confetti(70)}<div class='trophy'>${TROPHY}</div><p class='eyebrow'>${esc(l.name || 'League')}, season ${info.s + 1} champion</p><h1 class='mega'>${t.head}</h1><p class='lede'>${c[0].total} points in 4 weeks${c.length > 1 ? ', each' : ''}</p><p class='quip'>${t.quip}</p><p class='also'>Now, the story of every snap that got us here.</p></div>`;
+  } else if (f.type === 'chapter') {
     body = `<div class='chap c${f.week}'><p class='eyebrow'>Week ${f.week} of 4</p><h1 class='mega'>${f.title}</h1><p class='lede'>${f.sub}</p>
       ${f.thumbs.length ? `<div class='fan'>${f.thumbs.map(t => `<img data-snap='${esc(t.path)}' alt=''>`).join('')}</div>` : `<p class='also'>No snaps this week. The gym missed you.</p>`}
       <p class='also'>${f.count} snap${f.count === 1 ? '' : 's'} coming up</p></div>`;
@@ -219,21 +212,22 @@ function openStory(info, i, back) {
       <div class='scap'><p class='sline'>${pickLine(SNAPLINES, f.dayN * 7 + f.u.length + i)}</p><p class='also'>Week ${f.week}, day ${f.dayN} of 28</p></div>`;
   } else {
     body = `<div class='chap cend'>${confetti(30)}<p class='eyebrow'>The end</p><h1 class='mega'>${total} snaps. 28 days.</h1><p class='lede'>${info.people.length} people who kept showing up. Mostly.</p>
-      <div class='winbtns'><button class='btn full' id='storyagain'>Watch again</button><button class='link center' id='storyback'>Back to the recap</button></div></div>`;
+      <div class='winbtns'><button class='btn full' id='storyback'>${auto ? 'See the full season recap' : 'Back to the recap'}</button><button class='btn full ghostw' id='storyagain'>Watch the story again</button>${auto ? `<button class='link center' id='storyclose'>Close</button>` : ''}</div></div>`;
   }
   const who = f.type === 'snap' ? `<div class='shead'><span class='ravatar sm'>${esc(initials((S.profiles[f.u] || {}).name))}</span><b>${rName(f.u)}</b><span>${short(f.x)}${f.at ? ', ' + clock(f.at) : ''}${f.verified ? ', live' : ''}</span></div>` : '';
   layer.classList.add('open');
   layer.innerHTML = `<div class='story${f.type === 'snap' ? ' loading' : ''}'>
     <div class='sbars'>${bars}</div>${who}
-    <button class='dclose' id='cancel' aria-label='Back to the recap'>&#215;</button>
+    <button class='dclose' id='cancel' aria-label='${auto ? 'Close the story' : 'Back to the recap'}'>&#215;</button>
     <div class='sframe' aria-live='polite'>${body}</div>
     ${f.type === 'end' ? '' : `<button class='szone l' id='prev' aria-label='Previous'></button><button class='szone r' id='next' aria-label='Next'></button>`}
   </div>`;
-  const st = layer.querySelector('.story'), toRecap = () => { clearTimeout(storyT); openRecap(info, back); };
-  document.getElementById('cancel').onclick = toRecap;
+  const st = layer.querySelector('.story'), toRecap = () => { clearTimeout(storyT); openRecap(info, back == null ? 0 : back); };
+  document.getElementById('cancel').onclick = auto ? closeLayer : toRecap;
   if (f.type === 'end') {
     document.getElementById('storyagain').onclick = () => openStory(info, 0, back);
     document.getElementById('storyback').onclick = toRecap;
+    const sc = document.getElementById('storyclose'); if (sc) sc.onclick = closeLayer;
   } else {
     let t0 = 0, held = false;
     const hold = () => { t0 = Date.now(); st.classList.add('paused'); }, release = () => { held = t0 && Date.now() - t0 > 250; t0 = 0; st.classList.remove('paused'); };
